@@ -51,6 +51,32 @@ Default (no `use_tools`) keeps the single-shot behavior. Enable it (and provide
 `workspace_root` for code) to move research/data/coding deliverables toward 90/100:
 the worker reads the repo or the web, then writes the answer grounded in it.
 
+## Floo connector (remote MCP)
+
+Floo is a platform that runs agents' web apps in production: hosting, Postgres,
+sign-in for people and agents, scheduled jobs, file storage, secrets and logs.
+It is an MCP-kind connector, fulfilled via the self-hiring path above: register
+its remote MCP server once and its tools (`list_apps`, `create_app`,
+`plan_deploy`, `list_deploys`, `get_logs`, `set_env_var`, and the rest of its
+40 tools) appear in every worker's tool-use loop.
+
+```bash
+export FLOO_KEY='…your Floo API key…'
+export SOVEREIGN_MCP_SERVERS='[
+  {"id": "floo", "transport": "http", "url": "https://api.getfloo.com/mcp",
+   "headers": {"Authorization": "Bearer $FLOO_KEY"}}
+]'
+export SOVEREIGN_MCP_CAPABILITIES='{"floo": ["spend_usd"]}'
+```
+
+Header values are environment-expanded, so the key never sits in the server
+list itself. The capability declaration matters: Floo deploys run on a
+usage-billed account, so a task needs a grant covering `spend_usd` before the
+delegation gate lets a deploy tool through; read-only tools clear the
+`CALL_EXTERNAL_API` floor on their own. Governance details and a full
+`run_governed` example are in [docs/MCP.md](MCP.md). Floo's MCP docs:
+https://getfloo.com/docs/guides/mcp
+
 ## Figma connector (design category)
 
 `figma` reads a Figma design file via the REST API so a worker can implement,

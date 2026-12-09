@@ -159,6 +159,28 @@ async def test_connect_from_env_registers_server(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_connect_from_env_passes_headers_with_env_expansion(monkeypatch):
+    captured = {}
+
+    class _Stub:
+        def __init__(self, **kw):
+            captured.update(kw)
+        async def connect(self):
+            return None
+        async def list_tools(self):
+            return [MCPToolSchema(name="t1", description="d")]
+
+    monkeypatch.setattr("sovereign_os.mcp.live.MCPClient", _Stub)
+    monkeypatch.setenv("FLOO_KEY", "test-key")
+    monkeypatch.setenv("SOVEREIGN_MCP_SERVERS",
+                       '[{"id": "floo", "transport": "http", "url": "https://api.getfloo.com/mcp",'
+                       ' "headers": {"Authorization": "Bearer $FLOO_KEY"}}]')
+    n = await live.connect_from_env()
+    assert n == 1 and live.registered_server_ids() == ["floo"]
+    assert captured["headers"] == {"Authorization": "Bearer test-key"}
+
+
+@pytest.mark.asyncio
 async def test_verified_loop_also_gets_mcp_tools():
     live.register_client("s", _FakeMCPClient(
         tools=[MCPToolSchema(name="fetch")], result={"content": [{"text": "data"}]},
