@@ -78,6 +78,48 @@ A refusal is returned to the model as an observation, not raised:
 The model can then choose another route, where an exception would abort work that may
 still be completable.
 
+### Worked example: Floo (remote MCP, authenticated)
+
+Floo is a platform that runs agents' web apps in production: hosting, Postgres,
+sign-in for people and agents, scheduled jobs, file storage, secrets and logs,
+managed through its remote MCP server. Register it like any other HTTP server,
+with its API key sent as a bearer header. Header values in `SOVEREIGN_MCP_SERVERS`
+are environment-expanded, so the key itself stays in the environment:
+
+```bash
+export FLOO_KEY='…your Floo API key…'
+export SOVEREIGN_MCP_SERVERS='[
+  {"id": "floo", "transport": "http", "url": "https://api.getfloo.com/mcp",
+   "headers": {"Authorization": "Bearer $FLOO_KEY"}}
+]'
+```
+
+Floo's tools do more than call out: they create and deploy production apps on a
+usage-billed account, so declare the extra capability alongside the
+`CALL_EXTERNAL_API` floor:
+
+```bash
+export SOVEREIGN_MCP_CAPABILITIES='{"floo": ["spend_usd"]}'
+```
+
+A task whose grant lacks `spend_usd` gets the refusal observation above when it
+reaches for a Floo deploy tool, while read-only tools such as `list_apps` and
+`get_logs` still clear the floor. A governed run that is granted both can use
+Floo end to end, for example through the `run_governed` tool exposed by
+Sovereign-OS's own MCP server:
+
+```jsonc
+// tools/call on the sovereign-os MCP server
+{
+  "name": "run_governed",
+  "arguments": {
+    "goal": "Use the floo tools to create an app for the status page, deploy it, and report the live URL from list_deploys"
+  }
+}
+```
+
+Floo's MCP docs: https://getfloo.com/docs/guides/mcp
+
 ### Strict mode
 
 `SOVEREIGN_STRICT_DELEGATION=1` turns an ungoverned call — no broker, or no grant on the

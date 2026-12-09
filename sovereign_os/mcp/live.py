@@ -140,9 +140,12 @@ async def connect_from_env() -> int:
     """
     Connect + register the MCP servers declared in `SOVEREIGN_MCP_SERVERS` (a JSON
     list). Each entry: {"id": "...", "transport": "stdio"|"http", "command": [...]}
-    for stdio or {"...","transport":"http","url":"..."} for HTTP. Returns the count
-    connected. Best-effort: a bad entry is logged and skipped, never fatal. Call once
-    at startup (e.g. from the web/TUI bootstrap).
+    for stdio or {"...","transport":"http","url":"..."} for HTTP. An HTTP entry may
+    also carry "headers": {"Authorization": "Bearer $SOME_KEY"}; header values are
+    environment-expanded ($VAR / ${VAR}) so a credential stays in the environment
+    rather than in the server list. Returns the count connected. Best-effort: a bad
+    entry is logged and skipped, never fatal. Call once at startup (e.g. from the
+    web/TUI bootstrap).
     """
     raw = (os.getenv("SOVEREIGN_MCP_SERVERS") or "").strip()
     if not raw:
@@ -161,7 +164,12 @@ async def connect_from_env() -> int:
         server_id = str(spec.get("id") or f"mcp-{i+1}")
         try:
             if spec.get("transport") == "http" and spec.get("url"):
-                client = MCPClient(transport="http", url=str(spec["url"]))
+                headers = None
+                raw_headers = spec.get("headers")
+                if isinstance(raw_headers, dict):
+                    headers = {str(k): os.path.expandvars(str(v))
+                               for k, v in raw_headers.items()}
+                client = MCPClient(transport="http", url=str(spec["url"]), headers=headers)
             elif spec.get("command"):
                 cmd = spec["command"]
                 client = MCPClient(transport="stdio", command=cmd if isinstance(cmd, list) else [str(cmd)])

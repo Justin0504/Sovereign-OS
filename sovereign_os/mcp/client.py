@@ -27,7 +27,7 @@ class MCPClient:
     list tools, and call tools. Thread-safe per connection.
     """
 
-    def __init__(self, *, transport: str = "stdio", command: list[str] | None = None, url: str | None = None) -> None:
+    def __init__(self, *, transport: str = "stdio", command: list[str] | None = None, url: str | None = None, headers: dict[str, str] | None = None) -> None:
         if transport == "stdio" and command:
             self._transport = "stdio"
             self._command = command
@@ -38,6 +38,9 @@ class MCPClient:
             self._url = url
         else:
             raise ValueError("Provide command (stdio) or url (http)")
+        # HTTP only: extra request headers (e.g. an Authorization bearer token
+        # for a remote server that requires one). Ignored for stdio.
+        self._headers = dict(headers) if headers else None
         self._process: asyncio.subprocess.Process | None = None
         self._request_id = 0
         self._lock = asyncio.Lock()
@@ -109,7 +112,7 @@ class MCPClient:
             raise ImportError("aiohttp required for MCP HTTP transport; pip install aiohttp")
         req = {"jsonrpc": "2.0", "id": await self._next_id(), "method": method, "params": params}
         async with aiohttp.ClientSession() as session:
-            async with session.post(self._url, json=req) as resp:
+            async with session.post(self._url, json=req, headers=self._headers) as resp:
                 data = await resp.json()
         if "error" in data:
             raise RuntimeError(f"MCP error: {data['error']}")
